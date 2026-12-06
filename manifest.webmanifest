@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "Shift Tracker — учёт часов бариста",
+  "short_name": "Shift Tracker",
+  "description": "Учёт рабочих часов команды бариста по дням и месяцам",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101827",
+  "theme_color": "#101827",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

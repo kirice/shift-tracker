@@ -115,6 +115,6 @@ document.querySelectorAll('.close').forEach(b=>b.onclick=()=>$(b.dataset.close).
 if(!loadCache()){const old=oldData();staff=old.staff.map((name,i)=>({id:'legacy-'+i+'-'+name,name,rate:0,active:true}));shifts=Object.entries(old.records).flatMap(([date,arr])=>(arr||[]).map((x,i)=>({id:'legacy-'+date+'-'+i+'-'+x.name,date,staffId:(staff.find(s=>s.name===x.name)||{id:'legacy-'+x.name}).id,name:x.name,hours:Number(x.hours)})));cache()}
 render();
 if(endpoint){api('get').then(async r=>{if(!(r.data.staff||[]).length&&!(r.data.shifts||[]).length){const local=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');if(local&&((local.staff||[]).length||(local.shifts||[]).length)){await api('import',{staff:local.staff||[],shifts:local.shifts||[]});r=await api('get')}}applyData(r.data)}).catch(e=>{setStatus('Нет связи',true);$('error').textContent=e.message})}
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+setInterval(()=>{if(document.visibilityState==='visible')api('get').then(r=>applyData(r.data)).catch(()=>setStatus('Нет связи',true))},20000);\nif('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 })();
 </script></body></html>

@@ -27,6 +27,9 @@ function handle_(action, p) {
     const values = [id, String(p.name || '').trim(), Number(p.rate || 0), p.active !== false, new Date()];
     if (!values[1]) throw new Error('Укажите имя сотрудника');
     if (row < 0) sh.appendRow(values); else sh.getRange(row + 1, 1, 1, values.length).setValues([values]);
+    const shiftSheet = ss.getSheetByName('Смены');
+    const shiftRows = shiftSheet.getDataRange().getValues();
+    for (let i = 1; i < shiftRows.length; i++) if (String(shiftRows[i][2]) === id) shiftSheet.getRange(i + 1, 4).setValue(values[1]);
     return { ok: true, data: readAll_(ss) };
   }
   if (action === 'deleteStaff') {
@@ -113,6 +116,6 @@ function readAll_(ss) {
   const shiftRows = ss.getSheetByName('Смены').getDataRange().getValues().slice(1);
   return {
     staff: staffRows.filter(r => r[0]).map(r => ({ id: String(r[0]), name: String(r[1]), rate: Number(r[2] || 0), active: r[3] !== false })),
-    shifts: shiftRows.filter(r => r[0]).map(r => ({ id: String(r[0]), date: Utilities.formatDate(new Date(r[1]), Session.getScriptTimeZone(), 'yyyy-MM-dd'), staffId: String(r[2]), name: String(r[3]), hours: Number(r[4] || 0) }))
+    shifts: shiftRows.filter(r => r[0]).map(r => ({ id: String(r[0]), date: (typeof r[1] === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(r[1])) ? r[1] : Utilities.formatDate(new Date(r[1]), Session.getScriptTimeZone(), 'yyyy-MM-dd'), staffId: String(r[2]), name: String(r[3]), hours: Number(r[4] || 0) }))
   };
 }

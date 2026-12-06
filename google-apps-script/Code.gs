@@ -49,7 +49,9 @@ function handle_(action, p) {
       const hours = Number(p.hours);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !staffId || !Number.isFinite(hours) || hours <= 0) throw new Error('Проверьте дату и часы');
       const rows = sh.getDataRange().getValues();
-      const others = rows.slice(1).filter(r => String(r[1]) === date && String(r[2]) !== String(p.id || ''));
+      const sameEmployee = rows.slice(1).some(r => String(r[1]) === date && String(r[2]) === staffId && String(r[0]) !== String(p.id || ''));
+      if (sameEmployee) throw new Error('У этого сотрудника уже есть смена на выбранную дату');
+      const others = rows.slice(1).filter(r => String(r[1]) === date && String(r[0]) !== String(p.id || ''));
       const used = others.reduce((s, r) => s + Number(r[4] || 0), 0);
       if (used + hours > 52) throw new Error('Дневной лимит 52 часа будет превышен');
       const id = String(p.id || Utilities.getUuid());
@@ -103,6 +105,7 @@ function getSpreadsheet_() {
     staff.setName('Сотрудники');
     staff.appendRow(['ID', 'Имя', 'Ставка за час', 'Активен', 'Обновлено']);
     const shifts = ss.insertSheet('Смены');
+    shifts.getRange('B:B').setNumberFormat('@');
     shifts.appendRow(['ID', 'Дата', 'ID сотрудника', 'Имя', 'Часы', 'Обновлено']);
     staff.setFrozenRows(1); shifts.setFrozenRows(1);
     staff.getRange('C:C').setNumberFormat('0.00');

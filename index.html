@@ -156,7 +156,7 @@ function startPageDrag(dx){
  const ghost=monthView.cloneNode(true);ghost.removeAttribute('id');ghost.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));ghost.classList.add('month-drag-ghost');
  ghost.style.transformOrigin=direction>0?'left center':'right center';
  monthStage.append(ghost);
- pageDrag={ghost,direction,oldMonth,oldSelected,width:Math.max(1,monthStage.clientWidth)};
+ pageDrag={ghost,direction,oldMonth,oldSelected,startX:pageDrag.startX,startY:pageDrag.startY,width:Math.max(1,monthStage.clientWidth)};
  month.value=monthOffset(oldMonth,direction);selected=Math.min(selected,daysIn(month.value));$('hours').value='';$('error').textContent='';calendarDirection='';render();
 }
 function movePageDrag(dx){

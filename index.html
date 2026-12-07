@@ -148,7 +148,7 @@ $('addName').onclick=async()=>{const name=$('newName').value.trim();if(!name)ret
 $('newName').onkeydown=e=>{if(e.key==='Enter')$('addName').click()};
 $('month').onchange=()=>{if(month.value){selected=1;$('hours').value='';$('error').textContent='';calendarDirection='';render()}};
 const monthView=$('monthView'),monthStage=monthView.parentElement;
-let pageDrag=null;
+let pageDrag=null,monthTransitioning=false;
 function monthOffset(value,delta){const [y,m]=value.split('-').map(Number),d=new Date(y,m-1+delta,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)}
 function monthSnapshot(targetMonth,day){
  month.value=targetMonth;selected=Math.min(day,daysIn(targetMonth));calendarDirection='';render();
@@ -168,52 +168,60 @@ function beginMonthTrack(){
  const height=Math.max(previous.scrollHeight,monthView.scrollHeight,next.scrollHeight);
  monthStage.style.height=height+'px';track.style.width=(width*3)+'px';
  track.style.transform='translate3d('+(-width)+'px,0,0)';
- pageDrag={oldMonth,oldSelected,width,track,previous,next,startX:pageDrag.startX,startY:pageDrag.startY};
+ pageDrag={...pageDrag,oldMonth,oldSelected,width,track,previous,next};
 }
 function moveMonthTrack(dx){
- if(!pageDrag)return;
+ if(!pageDrag?.track)return;
  pageDrag.track.style.transform='translate3d('+(-pageDrag.width+dx)+'px,0,0)';
 }
 function finishMonthTrack(commit,dx){
- if(!pageDrag)return;
- const state=pageDrag;pageDrag=null;
+ if(!pageDrag?.track)return;
+ const state=pageDrag;pageDrag=null;monthTransitioning=true;
  const direction=dx<0?1:-1;
  state.track.style.transition='transform 300ms cubic-bezier(.22,1,.36,1)';
  const targetX=commit?(direction>0?-state.width*2:0):-state.width;
  state.track.style.transform='translate3d('+targetX+'px,0,0)';
+ let cleaned=false;
  const cleanup=()=>{
-  if(!state.track.isConnected)return;
-  if(commit){month.value=monthOffset(state.oldMonth,direction);selected=Math.min(state.oldSelected,daysIn(month.value));$('hours').value='';$('error').textContent=''}
-  monthStage.insertBefore(monthView,state.track);
-  state.track.remove();monthStage.style.height='';
-  calendarDirection='';render();
+  if(cleaned)return;cleaned=true;
+  if(state.track.isConnected){
+   if(commit){month.value=monthOffset(state.oldMonth,direction);selected=Math.min(state.oldSelected,daysIn(month.value));$('hours').value='';$('error').textContent=''}
+   monthStage.insertBefore(monthView,state.track);
+   state.track.remove();monthStage.style.height='';
+   calendarDirection='';render();
+  }
+  monthTransitioning=false;
  };
- state.track.addEventListener('transitionend',cleanup,{once:true});setTimeout(cleanup,360);
+ state.track.addEventListener('transitionend',e=>{if(e.target===state.track&&e.propertyName==='transform')cleanup()});
+ setTimeout(cleanup,380);
 }
-monthStage.addEventListener('touchstart',e=>{
- if(e.touches.length!==1||e.target.closest('input,textarea,select'))return;
- pageDrag={startX:e.touches[0].clientX,startY:e.touches[0].clientY,track:null};
-},{passive:true});
-monthStage.addEventListener('touchmove',e=>{
- if(!pageDrag||e.touches.length!==1)return;
- const dx=e.touches[0].clientX-pageDrag.startX,dy=e.touches[0].clientY-pageDrag.startY;
+monthStage.addEventListener('pointerdown',e=>{
+ if(monthTransitioning||pageDrag||!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0)||e.target.closest('input,textarea,select'))return;
+ pageDrag={pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,track:null};
+ try{monthStage.setPointerCapture(e.pointerId)}catch(_){}
+});
+monthStage.addEventListener('pointermove',e=>{
+ if(!pageDrag||e.pointerId!==pageDrag.pointerId)return;
+ const dx=e.clientX-pageDrag.startX,dy=e.clientY-pageDrag.startY;
  if(!pageDrag.track){
   if(Math.abs(dy)>Math.abs(dx)*1.15&&Math.abs(dy)>8){pageDrag=null;return}
   if(Math.abs(dx)<8||Math.abs(dx)<Math.abs(dy)*1.15)return;
   beginMonthTrack();suppressCalendarClick=true;
  }
- e.preventDefault();moveMonthTrack(dx);
-},{passive:false});
-function endPageTouch(){
- if(!pageDrag)return;
+ if(pageDrag?.track){e.preventDefault();moveMonthTrack(dx)}
+});
+function endMonthPointer(e,cancelled=false){
+ if(!pageDrag||e.pointerId!==pageDrag.pointerId)return;
  if(!pageDrag.track){pageDrag=null;return}
- const dx=Number((pageDrag.track.style.transform.match(/translate3d\(([-\d.]+)px/)||[])[1]||0)+pageDrag.width;
- const commit=Math.abs(dx)>Math.max(70,pageDrag.width*.22);
- finishMonthTrack(commit,dx);setTimeout(()=>{suppressCalendarClick=false},360);
+ const dx=cancelled?0:e.clientX-pageDrag.startX;
+ if(!cancelled)moveMonthTrack(dx);
+ const commit=!cancelled&&Math.abs(dx)>Math.max(70,pageDrag.width*.22);
+ finishMonthTrack(commit,dx);
+ setTimeout(()=>{suppressCalendarClick=false},400);
 }
-monthStage.addEventListener('touchend',endPageTouch,{passive:true});
-monthStage.addEventListener('touchcancel',()=>{if(pageDrag?.track)finishMonthTrack(false,0);else pageDrag=null},{passive:true});
-monthView.addEventListener('click',e=>{if(suppressCalendarClick){e.preventDefault();e.stopPropagation();suppressCalendarClick=false}},true);
+monthStage.addEventListener('pointerup',e=>endMonthPointer(e,false));
+monthStage.addEventListener('pointercancel',e=>endMonthPointer(e,true));
+monthStage.addEventListener('click',e=>{if(suppressCalendarClick){e.preventDefault();e.stopPropagation();suppressCalendarClick=false}},true);
 $('exportBtn').onclick=exportMonth;$('refreshBtn').onclick=async()=>{if(!endpoint){$('error').textContent='Сначала подключи общую таблицу в настройках.';return}try{const r=await api('get');applyData(r.data)}catch(e){$('error').textContent=e.message}};
 $('settingsBtn').onclick=()=>{if(accessRole==='admin')$('settingsOverlay').classList.add('open')};
 $('savePins').onclick=async()=>{const viewerPin=$('viewerPin').value,adminPin=$('adminPin').value;if(!viewerPin&&!adminPin){$('settingsMessage').textContent='Введи хотя бы один новый код.';return}try{await api('changePins',{viewerPin:viewerPin||undefined,adminPin:adminPin||undefined});$('viewerPin').value='';$('adminPin').value='';$('settingsMessage').textContent='Коды доступа успешно изменены.'}catch(e){$('settingsMessage').textContent='Ошибка: '+e.message}};

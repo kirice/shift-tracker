@@ -163,8 +163,8 @@ function finishCalendarSwipe(delta){
  if(settling)return;settling=true;
  calendarTrack.style.transition='transform 230ms cubic-bezier(.2,.8,.2,1)';
  calendarTrack.style.transform='translate3d('+(delta>0?'-66.666667%':'0%')+',0,0)';
- const done=()=>{settling=false;drag=null;if(delta){const [yy,mm]=month.value.split('-').map(Number),d=new Date(yy,mm-1+delta,1);month.value=d.getFullYear()+'-'+pad(d.getMonth()+1);selected=Math.min(selected,daysIn(month.value));$('hours').value='';$('error').textContent='';calendarDirection='';render()}else resetCalendarTrack()};
- calendarTrack.addEventListener('transitionend',done,{once:true});
+ let completed=false;const done=()=>{if(completed)return;completed=true;calendarTrack.removeEventListener('transitionend',done);settling=false;drag=null;if(delta){const [yy,mm]=month.value.split('-').map(Number),d=new Date(yy,mm-1+delta,1);month.value=d.getFullYear()+'-'+pad(d.getMonth()+1);selected=Math.min(selected,daysIn(month.value));$('hours').value='';$('error').textContent='';calendarDirection='';render()}else resetCalendarTrack()};
+ calendarTrack.addEventListener('transitionend',done);setTimeout(done,280);
 }
 calendarViewport.addEventListener('touchstart',e=>{
  if(e.touches.length!==1||settling)return;

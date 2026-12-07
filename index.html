@@ -169,6 +169,7 @@ function movePageDrag(dx){
 function finishPageDrag(commit){
  if(!pageDrag)return;
  const state=pageDrag;pageDrag=null;
+ if(!state.ghost)return;
  if(!commit){month.value=state.oldMonth;selected=state.oldSelected;calendarDirection='';render()}
  state.ghost.style.transition='transform 280ms cubic-bezier(.2,.72,.22,1),filter 280ms,box-shadow 280ms';
  const endX=commit?state.direction*state.width:0;

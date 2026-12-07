@@ -169,7 +169,7 @@ function beginMonthTrack(){
  const height=Math.max(previous.scrollHeight,monthView.scrollHeight,next.scrollHeight);
  monthStage.style.height=height+'px';track.style.width=(width*3)+'px';
  track.style.transform='translate3d('+(-width)+'px,0,0)';
- pageDrag={oldMonth,oldSelected,width,track,previous,next};
+ pageDrag={oldMonth,oldSelected,width,track,previous,next,startX:pageDrag.startX,startY:pageDrag.startY};
 }
 function moveMonthTrack(dx){
  if(!pageDrag)return;

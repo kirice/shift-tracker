@@ -27,7 +27,7 @@ button{border:0;border-radius:10px;padding:9px 12px;background:#2563eb;color:whi
 #appRoot{display:none}
 .pin-settings{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.pin-settings label{font-size:11px;color:#94a3b8}.pin-settings input{margin-top:5px}
 </style></head><body>
-<div id="loginScreen"><div class="login-card"><div class="login-brand">SHIFT TRACKER</div><div class="login-sub">ВВЕДИТЕ ЧЕТЫРЁХЗНАЧНЫЙ КОД ДОСТУПА</div><div class="pin-dots" id="pinDots"><i class="pin-dot"></i><i class="pin-dot"></i><i class="pin-dot"></i><i class="pin-dot"></i></div><div class="keypad" id="keypad"><button data-digit="1">1</button><button data-digit="2">2</button><button data-digit="3">3</button><button data-digit="4">4</button><button data-digit="5">5</button><button data-digit="6">6</button><button data-digit="7">7</button><button data-digit="8">8</button><button data-digit="9">9</button><button class="key-muted" data-action="clear">Очистить</button><button data-digit="0">0</button><button class="key-muted" data-action="back">⌫</button></div><button class="login-submit" id="loginSubmit" disabled>Войти</button><div class="login-error" id="loginError"></div></div></div>
+<div id="loginScreen"><div class="login-card"><div class="login-brand">SHIFT TRACKER</div><div class="login-sub">ВВЕДИТЕ ЧЕТЫРЁХЗНАЧНЫЙ КОД ДОСТУПА</div><div class="pin-dots" id="pinDots"><i class="pin-dot"></i><i class="pin-dot"></i><i class="pin-dot"></i><i class="pin-dot"></i></div><div class="keypad" id="keypad"><button data-digit="1">1</button><button data-digit="2">2</button><button data-digit="3">3</button><button data-digit="4">4</button><button data-digit="5">5</button><button data-digit="6">6</button><button data-digit="7">7</button><button data-digit="8">8</button><button data-digit="9">9</button><button class="key-muted" data-action="clear">Очистить</button><button data-digit="0">0</button><button class="key-muted" data-action="back">⌫</button></div><button class="login-submit" id="loginSubmit" disabled>Войти</button><div class="login-error" id="loginError"></div><div id="connectionStatus" style="font-size:11px;color:#94a3b8;margin-top:5px">Проверяем соединение с сервером…</div></div></div>
 <div class="app" id="appRoot">
 <header class="top"><div><div class="brand">SHIFT TRACKER</div><div class="sub">COFFEE SHOP · УЧЁТ ЧАСОВ И ЗАРПЛАТЫ</div></div><div class="row"><span id="syncStatus" class="status off">Ожидание</span><button id="exitBtn" class="secondary" style="font-size:11px;padding:7px">Выход</button><button id="settingsBtn" class="secondary" aria-label="Настройки">⚙</button><div class="logo">☕</div></div></header>
 <div class="panel"><div class="section-title">РАБОЧИЙ МЕСЯЦ <span class="pill">Лимит 52 ч / день</span></div><input id="month" type="month"><div class="month"><div class="stat"><small>Дней в месяце</small><strong id="daysCount">31</strong></div><div class="stat"><small>Всего часов</small><strong id="monthHours">0</strong></div><div class="stat"><small>К выплате</small><strong id="monthPay">0 ₽</strong></div></div><div class="toolbar"><button id="exportBtn" class="secondary">Экспорт месяца CSV</button><button id="refreshBtn" class="secondary">Обновить данные</button></div></div>
@@ -76,16 +76,24 @@ const SUPABASE_URL='https://utsyhtimlvgeidolofge.supabase.co';
 const SUPABASE_KEY='sb_publishable_HWDwHwDrkxqmWL9VoGDMfQ_u0l50xH6';
 async function api(action,payload={}){
  const body=action==='login'?{action,pin:String(payload.pin||'')}:{action,payload,token:accessToken};
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
- try{
-  const response=await fetch(SUPABASE_URL+'/functions/v1/shift-access',{method:'POST',headers:{'apikey':SUPABASE_KEY,'Content-Type':'application/json','x-shift-token':accessToken},body:JSON.stringify(body),signal:controller.signal});
-  let data={};try{data=await response.json()}catch(e){}
-  if(!response.ok||data.ok===false)throw new Error(data.error||'Ошибка сервера ('+response.status+')');
-  return data;
- }catch(e){if(e.name==='AbortError')throw new Error('Сервер долго не отвечает. Проверь интернет и попробуй ещё раз.');throw e}
- finally{clearTimeout(timer)}
+ const maxAttempts=action==='login'?2:3;let lastError;
+ for(let attempt=1;attempt<=maxAttempts;attempt++){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+  try{
+   const response=await fetch(SUPABASE_URL+'/functions/v1/shift-access',{method:'POST',headers:{'apikey':SUPABASE_KEY,'Content-Type':'application/json','x-shift-token':accessToken},body:JSON.stringify(body),signal:controller.signal,cache:'no-store'});
+   let data={};try{data=await response.json()}catch(e){}
+   if(!response.ok||data.ok===false)throw new Error(data.error||'Ошибка сервера ('+response.status+')');
+   return data;
+  }catch(e){
+   lastError=e;const networkError=e.name==='AbortError'||e instanceof TypeError||/failed to fetch|networkerror/i.test(e.message||'');
+   if(!networkError||attempt===maxAttempts){if(e.name==='AbortError')throw new Error('Сервер не ответил за 20 секунд. Проверь интернет и попробуй ещё раз.');if(networkError)throw new Error('Нет соединения с сервером. Приложение повторило запрос '+(attempt-1)+' раз. Проверь интернет и нажми повторить.');throw e;}
+   await new Promise(resolve=>setTimeout(resolve,attempt*900));
+  }finally{clearTimeout(timer)}
+ }
+ throw lastError||new Error('Не удалось связаться с сервером.');
 }
 function applyData(data){staff=(data.staff||[]);shifts=(data.shifts||[]);saveCache();setStatus('Общие данные синхронизированы');render()}
+api('ping').then(()=>{$('connectionStatus').textContent='Сервер доступен';$('connectionStatus').style.color='#86efac'}).catch(()=>{$('connectionStatus').textContent='Нет связи с сервером. Проверь интернет.';$('connectionStatus').style.color='#fbbf24'});
 async function sync(action,payload){try{setStatus('Синхронизация…');const r=await api(action,payload);if(r.data)applyData(r.data);else setStatus('Синхронизировано');return true}catch(e){setStatus('Ошибка синхронизации',true);$('error').textContent=e.message;if(e.message.includes('Сеанс истёк'))logout(false);render();return false}}
 function localStaff(name,rate=0){staff.push({id:'local-'+Date.now()+'-'+Math.random().toString(16).slice(2),name,rate:Number(rate)||0,active:true})}
 function activeStaff(){return staff.filter(s=>s.active!==false)}
@@ -130,26 +138,25 @@ $('month').onchange=()=>{if(month.value){selected=1;$('hours').value='';$('error
 $('exportBtn').onclick=exportMonth;$('refreshBtn').onclick=async()=>{if(!endpoint){$('error').textContent='Сначала подключи общую таблицу в настройках.';return}try{const r=await api('get');applyData(r.data)}catch(e){$('error').textContent=e.message}};
 $('settingsBtn').onclick=()=>{if(accessRole==='admin')$('settingsOverlay').classList.add('open')};
 $('savePins').onclick=async()=>{const viewerPin=$('viewerPin').value,adminPin=$('adminPin').value;if(!viewerPin&&!adminPin){$('settingsMessage').textContent='Введи хотя бы один новый код.';return}try{await api('changePins',{viewerPin:viewerPin||undefined,adminPin:adminPin||undefined});$('viewerPin').value='';$('adminPin').value='';$('settingsMessage').textContent='Коды доступа успешно изменены.'}catch(e){$('settingsMessage').textContent='Ошибка: '+e.message}};
-let pinSubmitting=false;
-function updatePinDots(){$('pinDots').querySelectorAll('.pin-dot').forEach((d,i)=>d.classList.toggle('filled',i<pinInput.length));$('loginSubmit').disabled=pinInput.length!==4||pinSubmitting}
+let pinSubmitting=false,pendingDataLoad=false;
+function updatePinDots(){$('pinDots').querySelectorAll('.pin-dot').forEach((d,i)=>d.classList.toggle('filled',i<pinInput.length));$('loginSubmit').disabled=(!pendingDataLoad&&pinInput.length!==4)||pinSubmitting;$('loginSubmit').textContent=pendingDataLoad?'Повторить загрузку':'Войти'}
 
 async function submitPin(){
- if(pinSubmitting||pinInput.length!==4)return;
+ if(pinSubmitting||(!pendingDataLoad&&pinInput.length!==4))return;
  pinSubmitting=true;updatePinDots();
- const pin=pinInput;
- const keys=$('keypad');
+ const retryingData=pendingDataLoad&&!!accessToken,pin=pinInput,keys=$('keypad');
  keys.querySelectorAll('button').forEach(b=>b.disabled=true);
- $('loginError').textContent='Проверяем код и загружаем общие данные…';
+ $('loginError').textContent=retryingData?'Повторно загружаем общие данные…':'Проверяем код и загружаем общие данные…';
  try{
-  const r=await api('login',{pin});
-  accessToken=r.token;accessRole=r.role;
-  const data=await api('get');
-  applyData(data.data);render();
+  if(!retryingData){const r=await api('login',{pin});accessToken=r.token;accessRole=r.role;pendingDataLoad=true;}
+  const data=await api('get');pendingDataLoad=false;applyData(data.data);render();
   pinInput='';updatePinDots();$('loginError').textContent='';
   $('loginScreen').style.display='none';$('appRoot').style.display='block';
  }catch(e){
-  accessToken='';accessRole='viewer';pinInput='';updatePinDots();
-  $('loginError').textContent=e.message;
+  pinInput='';
+  if(accessToken){pendingDataLoad=true;$('loginError').textContent='Код принят, но общие данные не загрузились. '+e.message+' Нажми «Повторить загрузку» — PIN вводить заново не нужно.';}
+  else{$('loginError').textContent=e.message;}
+  updatePinDots();
  }finally{pinSubmitting=false;keys.querySelectorAll('button').forEach(b=>b.disabled=false);updatePinDots()}
 }
 $('loginSubmit').onclick=submitPin;

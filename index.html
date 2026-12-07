@@ -151,18 +151,17 @@ const monthView=$('monthView'),monthStage=monthView.parentElement;
 let pageDrag=null;
 function monthOffset(value,delta){const [y,m]=value.split('-').map(Number),d=new Date(y,m-1+delta,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)}
 function monthSnapshot(targetMonth,day){
- const oldMonth=month.value,oldSelected=selected;
  month.value=targetMonth;selected=Math.min(day,daysIn(targetMonth));calendarDirection='';render();
  const clone=monthView.cloneNode(true);clone.removeAttribute('id');clone.classList.add('month-page');
  clone.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
  clone.querySelectorAll('button,input,select,textarea').forEach(n=>n.disabled=true);
- month.value=oldMonth;selected=oldSelected;calendarDirection='';render();
  return clone;
 }
 function beginMonthTrack(){
  const oldMonth=month.value,oldSelected=selected,width=Math.max(1,monthStage.clientWidth);
  const previous=monthSnapshot(monthOffset(oldMonth,-1),oldSelected);
  const next=monthSnapshot(monthOffset(oldMonth,1),oldSelected);
+ month.value=oldMonth;selected=oldSelected;calendarDirection='';render();
  const track=document.createElement('div');track.className='month-track';
  monthStage.insertBefore(track,monthView);
  track.append(previous,monthView,next);

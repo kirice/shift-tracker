@@ -46,9 +46,12 @@ if(nativeApp){
  if(remotePass){sessionStorage.removeItem('shiftTrackerRemoteBoot')}
  else{
   sessionStorage.setItem('shiftTrackerRemoteBoot','1');
-  fetch('https://raw.githubusercontent.com/kirice/shift-tracker/main/index.html?update='+Date.now(),{cache:'no-store'})
+  const updateController=new AbortController();
+  const updateTimer=setTimeout(()=>updateController.abort(),15000);
+  fetch('https://raw.githubusercontent.com/kirice/shift-tracker/main/index.html?update='+Date.now(),{cache:'no-store',signal:updateController.signal})
    .then(async response=>{if(!response.ok)throw new Error('Remote update unavailable');let remoteHtml=await response.text();remoteHtml=remoteHtml.replace(/<head([^>]*)>/i,'<head$1><base href="https://kirice.github.io/shift-tracker/">');document.open();document.write(remoteHtml);document.close()})
-   .catch(()=>location.reload());
+   .catch(()=>{sessionStorage.setItem('shiftTrackerRemoteBoot','1');location.reload()})
+   .finally(()=>clearTimeout(updateTimer));
   return;
  }
 }
@@ -73,10 +76,14 @@ const SUPABASE_URL='https://utsyhtimlvgeidolofge.supabase.co';
 const SUPABASE_KEY='sb_publishable_HWDwHwDrkxqmWL9VoGDMfQ_u0l50xH6';
 async function api(action,payload={}){
  const body=action==='login'?{action,pin:String(payload.pin||'')}:{action,payload,token:accessToken};
- const response=await fetch(SUPABASE_URL+'/functions/v1/shift-access',{method:'POST',headers:{'apikey':SUPABASE_KEY,'Content-Type':'application/json','x-shift-token':accessToken},body:JSON.stringify(body)});
- let data={};try{data=await response.json()}catch(e){}
- if(!response.ok||data.ok===false)throw new Error(data.error||'Ошибка сервера ('+response.status+')');
- return data;
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+ try{
+  const response=await fetch(SUPABASE_URL+'/functions/v1/shift-access',{method:'POST',headers:{'apikey':SUPABASE_KEY,'Content-Type':'application/json','x-shift-token':accessToken},body:JSON.stringify(body),signal:controller.signal});
+  let data={};try{data=await response.json()}catch(e){}
+  if(!response.ok||data.ok===false)throw new Error(data.error||'Ошибка сервера ('+response.status+')');
+  return data;
+ }catch(e){if(e.name==='AbortError')throw new Error('Сервер долго не отвечает. Проверь интернет и попробуй ещё раз.');throw e}
+ finally{clearTimeout(timer)}
 }
 function applyData(data){staff=(data.staff||[]);shifts=(data.shifts||[]);saveCache();setStatus('Общие данные синхронизированы');render()}
 async function sync(action,payload){try{setStatus('Синхронизация…');const r=await api(action,payload);if(r.data)applyData(r.data);else setStatus('Синхронизировано');return true}catch(e){setStatus('Ошибка синхронизации',true);$('error').textContent=e.message;if(e.message.includes('Сеанс истёк'))logout(false);render();return false}}
@@ -125,7 +132,23 @@ $('settingsBtn').onclick=()=>{if(accessRole==='admin')$('settingsOverlay').class
 $('savePins').onclick=async()=>{const viewerPin=$('viewerPin').value,adminPin=$('adminPin').value;if(!viewerPin&&!adminPin){$('settingsMessage').textContent='Введи хотя бы один новый код.';return}try{await api('changePins',{viewerPin:viewerPin||undefined,adminPin:adminPin||undefined});$('viewerPin').value='';$('adminPin').value='';$('settingsMessage').textContent='Коды доступа успешно изменены.'}catch(e){$('settingsMessage').textContent='Ошибка: '+e.message}};
 function updatePinDots(){$('pinDots').querySelectorAll('.pin-dot').forEach((d,i)=>d.classList.toggle('filled',i<pinInput.length))}
 
-async function submitPin(){const pin=pinInput;try{const r=await api('login',{pin});accessToken=r.token;accessRole=r.role;pinInput='';updatePinDots();$('loginError').textContent='';$('loginScreen').style.display='none';$('appRoot').style.display='block';setStatus('Подключение…');const data=await api('get');applyData(data.data);render()}catch(e){pinInput='';updatePinDots();$('loginError').textContent=e.message}}
+async function submitPin(){
+ const pin=pinInput;
+ const keys=$('keypad');
+ keys.querySelectorAll('button').forEach(b=>b.disabled=true);
+ $('loginError').textContent='Проверяем код и загружаем общие данные…';
+ try{
+  const r=await api('login',{pin});
+  accessToken=r.token;accessRole=r.role;
+  const data=await api('get');
+  applyData(data.data);render();
+  pinInput='';updatePinDots();$('loginError').textContent='';
+  $('loginScreen').style.display='none';$('appRoot').style.display='block';
+ }catch(e){
+  accessToken='';accessRole='viewer';pinInput='';updatePinDots();
+  $('loginError').textContent=e.message;
+ }finally{keys.querySelectorAll('button').forEach(b=>b.disabled=false)}
+}
 $('keypad').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.digit!==undefined){if(pinInput.length<4)pinInput+=b.dataset.digit;updatePinDots();if(pinInput.length===4)submitPin()}else if(b.dataset.action==='back'){pinInput=pinInput.slice(0,-1);updatePinDots()}else if(b.dataset.action==='clear'){pinInput='';updatePinDots()}});
 async function logout(callServer=true){const old=accessToken;accessToken='';accessRole='viewer';if(callServer&&old){try{await fetch(SUPABASE_URL+'/functions/v1/shift-access',{method:'POST',headers:{'apikey':SUPABASE_KEY,'Content-Type':'application/json','x-shift-token':old},body:JSON.stringify({action:'logout',token:old})})}catch(e){}}$('appRoot').style.display='none';$('loginScreen').style.display='flex';$('settingsOverlay').classList.remove('open');$('profileOverlay').classList.remove('open');pinInput='';updatePinDots();$('loginError').textContent='';setStatus('Ожидание',true)}
 $('exitBtn').onclick=()=>logout();

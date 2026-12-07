@@ -190,11 +190,11 @@ function finishMonthTrack(commit,dx){
  };
  state.track.addEventListener('transitionend',cleanup,{once:true});setTimeout(cleanup,360);
 }
-monthView.addEventListener('touchstart',e=>{
+monthStage.addEventListener('touchstart',e=>{
  if(e.touches.length!==1||e.target.closest('input,textarea,select'))return;
  pageDrag={startX:e.touches[0].clientX,startY:e.touches[0].clientY,track:null};
 },{passive:true});
-monthView.addEventListener('touchmove',e=>{
+monthStage.addEventListener('touchmove',e=>{
  if(!pageDrag||e.touches.length!==1)return;
  const dx=e.touches[0].clientX-pageDrag.startX,dy=e.touches[0].clientY-pageDrag.startY;
  if(!pageDrag.track){
@@ -211,8 +211,8 @@ function endPageTouch(){
  const commit=Math.abs(dx)>Math.max(70,pageDrag.width*.22);
  finishMonthTrack(commit,dx);setTimeout(()=>{suppressCalendarClick=false},360);
 }
-monthView.addEventListener('touchend',endPageTouch,{passive:true});
-monthView.addEventListener('touchcancel',()=>{if(pageDrag?.track)finishMonthTrack(false,0);else pageDrag=null},{passive:true});
+monthStage.addEventListener('touchend',endPageTouch,{passive:true});
+monthStage.addEventListener('touchcancel',()=>{if(pageDrag?.track)finishMonthTrack(false,0);else pageDrag=null},{passive:true});
 monthView.addEventListener('click',e=>{if(suppressCalendarClick){e.preventDefault();e.stopPropagation();suppressCalendarClick=false}},true);
 $('exportBtn').onclick=exportMonth;$('refreshBtn').onclick=async()=>{if(!endpoint){$('error').textContent='Сначала подключи общую таблицу в настройках.';return}try{const r=await api('get');applyData(r.data)}catch(e){$('error').textContent=e.message}};
 $('settingsBtn').onclick=()=>{if(accessRole==='admin')$('settingsOverlay').classList.add('open')};

@@ -37,6 +37,16 @@ jobs:
           sdkmanager "platforms;android-34" "build-tools;34.0.0"
       - name: Install dependencies
         run: npm install
+      - name: Validate application JavaScript
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const match = html.match(/<script>([\\s\\S]*?)<\\/script>/);
+          if (!match) throw new Error('Inline app script not found');
+          new Function(match[1]);
+          console.log('Inline JavaScript syntax OK');
+          NODE
       - name: Prepare app assets
         run: |
           mkdir -p www

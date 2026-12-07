@@ -47,7 +47,6 @@ jobs:
           npx cap sync android
           sed -i "s/versionCode 1/versionCode $GITHUB_RUN_NUMBER/" android/app/build.gradle
           sed -i "s/versionName \"1.0\"/versionName \"1.0.$GITHUB_RUN_NUMBER\"/" android/app/build.gradle
-          sed -i "s/APP_VERSION='1.0.0'/APP_VERSION='1.0.$GITHUB_RUN_NUMBER'/" www/index.html
       - name: Build APK
         working-directory: android
         run: ./gradlew assembleDebug

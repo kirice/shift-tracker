@@ -95,7 +95,7 @@ function render(){
  $('hours').style.display=admin?'':'none';$('newName').style.display=admin?'':'none';$('addName').style.display=admin?'':'none';
  const m=monthKey(),count=daysIn(m),[y,mo]=m.split('-').map(Number),offset=(new Date(y,mo-1,1).getDay()+6)%7;
  $('daysCount').textContent=count;$('staffCount').textContent=activeStaff().length;
- const ms=monthShifts(m),totalHours=ms.reduce((a,s)=>a+Number(s.hours),0),totalPay=activeStaff().reduce((a,s)=>a+personHours(s.id,m)*Number(s.rate||0),0);
+ const ms=monthShifts(m),totalHours=ms.reduce((a,s)=>a+Number(s.hours),0),totalPay=staff.reduce((a,s)=>a+personHours(s.id,m)*Number(s.rate||0),0);
  $('monthHours').textContent=totalHours.toLocaleString('ru-RU');$('monthPay').textContent=money(totalPay);
  drawCalendar($('calendar'),m,selected,(d)=>{selected=d;$('hours').value='';$('error').textContent='';render()},d=>ms.filter(s=>Number(s.date.slice(-2))===d).reduce((a,s)=>a+s.hours,0));
  const date=dateKey(selected,m),used=forDate(date).reduce((a,s)=>a+Number(s.hours),0),left=52-used,entries=forDate(date);

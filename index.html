@@ -158,7 +158,6 @@ function renderPayouts(){
  const m=monthKey(),people=activeStaff().filter(p=>personHours(p.id,m)>0||payoutRecord(p.id,m));
  $('payoutMonthLabel').textContent='Расчёт за '+m.split('-').reverse().join('.');
  const total=people.reduce((a,p)=>a+payoutAmount(p.id,m),0);
- const paid=people.reduce((a,p)=>a=>a,0);
  const paidTotal=people.reduce((a,p)=>a+Number((payoutRecord(p.id,m)||{}).amount||0),0);
  const left=people.reduce((a,p)=>a+(payoutRecord(p.id,m)?0:payoutAmount(p.id,m)),0);
  $('payoutTotal').textContent=money(total);$('payoutPaid').textContent=money(paidTotal);$('payoutLeft').textContent=money(left);

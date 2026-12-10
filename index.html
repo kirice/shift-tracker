@@ -175,16 +175,35 @@ function renderPayouts(){
   row.append(info,sum,status);
   if(accessRole==='admin'){
    const action=document.createElement('button');action.className='payout-action '+(rec?'undo-pay':'pay-now');action.textContent=rec?'↶ Отменить отметку о выплате':'✓ Выплатить '+money(amount);action.disabled=!rec&&amount<=0;
-   action.onclick=()=>rec?removePayout(rec):savePayout(p,m,amount);row.append(action);
+   action.onclick=()=>rec?removePayout(rec):savePayout(p,m,amount,action);row.append(action);
   }
   list.append(row);
  });
 }
-async function savePayout(person,m,amount){
+async function savePayout(person,m,amount,button){
  if(amount<=0){$('payoutMessage').textContent='Сумма к выплате должна быть больше нуля.';return}
  const rec={id:'payout-'+m+'-'+person.id,staffId:person.id,month:m,amount,paid_at:new Date().toISOString()};
+ const originalText=button?button.textContent:'';
+ if(button){button.disabled=true;button.textContent='Сохраняю…'}
+ $('payoutMessage').style.color='#fbbf24';
  $('payoutMessage').textContent='Сохраняем выплату '+person.name+' за '+m.split('-').reverse().join('.')+'…';
- const ok=await sync('savePayout',rec);if(ok){$('payoutMessage').textContent='✓ '+person.name+': выплата за '+m.split('-').reverse().join('.')+' отмечена.';renderPayouts()}
+ try{
+  if(endpoint){
+   const result=await api('savePayout',rec);
+   if(!result.ok)throw new Error(result.error||'Сервер не подтвердил выплату');
+   const fresh=await api('get');
+   if(!fresh.ok||!fresh.data)throw new Error('Выплата отправлена, но не удалось проверить её сохранение. Обнови данные.');
+   applyData(fresh.data);
+   if(!payouts.some(x=>x.staffId===person.id&&x.month===m))throw new Error('Сервер ответил, но отметка не появилась в общей базе.');
+  }else{payouts=payouts.filter(x=>!(x.staffId===person.id&&x.month===m));payouts.push(rec);saveCache()}
+  $('payoutMessage').style.color='#86efac';
+  $('payoutMessage').textContent='✓ '+person.name+': выплата '+money(amount)+' за '+m.split('-').reverse().join('.')+' сохранена.';
+  renderPayouts();
+ }catch(e){
+  $('payoutMessage').style.color='#fca5a5';
+  $('payoutMessage').textContent='Не удалось отметить выплату: '+e.message;
+  setStatus('Ошибка выплаты',true);
+ }finally{if(button){button.disabled=false;button.textContent=originalText}}
 }
 async function removePayout(rec){
  if(!confirm('Отменить отметку о выплате? Сотрудник снова появится в списке ожидающих выплат.'))return;

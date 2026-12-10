@@ -155,7 +155,7 @@ function openProfile(id){profileId=id;profileMonth=monthKey();$('profileMonth').
 function payoutRecord(staffId,m=monthKey()){return payouts.find(p=>p.staffId===staffId&&p.month===m)}
 function payoutAmount(staffId,m=monthKey()){return Math.max(0,personNet(staffId,m))}
 function renderPayouts(){
- const m=monthKey(),people=activeStaff().filter(p=>personHours(p.id,m)>0||payoutRecord(p.id,m));
+ const m=monthKey(),people=staff.filter(p=>personHours(p.id,m)>0||payoutRecord(p.id,m));
  $('payoutMonthLabel').textContent='Расчёт за '+m.split('-').reverse().join('.');
  const total=people.reduce((a,p)=>a+payoutAmount(p.id,m),0);
  const paidTotal=people.reduce((a,p)=>a+Number((payoutRecord(p.id,m)||{}).amount||0),0);
